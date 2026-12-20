@@ -1,0 +1,15 @@
+/outputs/
+/work/*
+!/work/components/
+!/work/actions.tsx
+!/work/main.tsx
+!/work/profile.webp
+!/work/package.json
+!/work/package-lock.json
+!/work/profile.css
+!/work/fonts.css
+!/work/input.css
+!/work/build.cjs
+!/work/README.md
+node_modules/
+.env*
