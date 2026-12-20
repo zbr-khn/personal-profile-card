@@ -98,3 +98,34 @@
 }
 .ea-hero .ea-portrait[aria-pressed="true"] { filter: grayscale(0%); }
 
+
+/* Keep navigation in place while the animated sheet changes. */
+.note-controls {
+  position:absolute;
+  bottom:12px;
+  right:14px;
+  display:flex;
+  color:#171412;
+  background:#fbf9f5;
+  border:1px solid #17141230;
+  border-radius:24px;
+}
+.note-controls button {
+  display:grid;
+  place-items:center;
+  width:40px;
+  height:42px;
+  border-radius:50%;
+  cursor:pointer;
+}
+.note-controls button:hover,.note-controls button:focus-visible {background:#ffdfd5}
+.ea-hero .ea-letter-meta {display:flex;align-items:center;min-height:40px}
+@media(min-width:1024px) and (min-aspect-ratio:5/4){
+  .note-controls {right:calc(30 * var(--ea-u));bottom:14px}
+  .ea-hero .ea-letter-field {font-size:clamp(14px,1.3vw,18px);line-height:1.45}
+}
+@media(max-width:360px){
+  .note-controls{right:6px}
+  .note-controls button{width:36px}
+  .ea-hero .ea-letter-meta{font-size:10px;letter-spacing:.1em}
+}

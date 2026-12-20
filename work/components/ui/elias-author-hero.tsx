@@ -17,7 +17,7 @@ import { createContext, Fragment, useCallback, useContext, useEffect, useId, use
 import type { PointerEvent as ReactPointerEvent, SVGProps } from 'react'
 import { animate, AnimatePresence, domAnimation, LazyMotion, m, useMotionTemplate, useMotionValue, useReducedMotion, useSpring, useTransform } from 'motion/react'
 import type { MotionStyle, Transition } from 'motion/react'
-import { ArrowRightIcon, ArrowUpRightIcon } from 'lucide-react'
+import { ArrowLeftIcon, ArrowRightIcon, ArrowUpRightIcon, Pause, Play } from 'lucide-react'
 
 // Joins the truthy class names; the block's classes are passed through untouched
 const cn = (...classes: Array< string | false | null | undefined >) => classes.filter(Boolean).join(' ')
@@ -1128,6 +1128,7 @@ const TomorrowLetter = () => {
   // States
   const [index, setIndex] = useState(0)
   const [typed, setTyped] = useState(0)
+  const [paused, setPaused] = useState(false)
   const [stage, setStage] = useState< Stage >('typing')
 
   // Refs
@@ -1141,16 +1142,26 @@ const TomorrowLetter = () => {
   // Vars
   const timing = MOTION.letter
   const message = LETTER.messages[index]
-  const shown = reduceMotion ? message : message.slice(0, typed)
+  const shown = reduceMotion || paused ? message : message.slice(0, typed)
   const finished = shown.length === message.length
-  const swap = reduceMotion ? { duration: 0 } : { duration: 0.75, ease: EASE }
+  const swap = reduceMotion || paused ? { duration: 0 } : { duration: 0.75, ease: EASE }
 
   /**
    * One step of the loop at a time: the next character, the press, the sealing, then the next letter. Off screen
    * or in a hidden tab it holds, and waitedRef keeps how long the step had waited so it picks up with the rest
    */
   useEffect(() => {
-    if (!started || reduceMotion || !onScreen) return
+    if (!started || paused || !onScreen) return
+
+    // Keep both notes available without typing, sealing or sliding animations.
+    if (reduceMotion) {
+      const timer = window.setTimeout(() => {
+        setIndex(current => (current + 1) % LETTER.messages.length)
+        setStage('typing')
+        setTyped(0)
+      }, 12000)
+      return () => window.clearTimeout(timer)
+    }
 
     let delay: number
     let step: () => void
@@ -1185,7 +1196,15 @@ const TomorrowLetter = () => {
       waitedRef.current = { step: key, ms: performance.now() - begun }
       window.clearTimeout(timer)
     }
-  }, [started, reduceMotion, onScreen, index, stage, typed, message, timing])
+  }, [started, paused, reduceMotion, onScreen, index, stage, typed, message, timing, LETTER.messages.length])
+
+  function selectNote(offset: number) {
+    const next = (index + offset + LETTER.messages.length) % LETTER.messages.length
+    setIndex(next)
+    setStage('typing')
+    setTyped(LETTER.messages[next].length)
+    setPaused(true)
+  }
 
   return (
     <m.section
@@ -1196,11 +1215,11 @@ const TomorrowLetter = () => {
       transition={reveal(reduceMotion, MOTION.delays.pad, 1.15)}
     >
       {/* Screen readers get the letter once, as text, instead of every typed character */}
-      <p className='sr-only'>{`${LETTER.greeting} ${LETTER.messages[0]}`}</p>
+      <p className='sr-only' aria-live={paused ? 'polite' : 'off'}>{LETTER.counter} {index + 1}. {LETTER.greeting} {message}</p>
 
       <div aria-hidden className='ea-pad-inner'>
         <AnimatePresence mode='wait' initial={false}>
-          {stage !== 'sealing' ? (
+          {stage !== 'sealing' || reduceMotion || paused ? (
             <m.div
               key={`sheet-${index}`}
               className='ea-letter-sheet'
@@ -1216,7 +1235,7 @@ const TomorrowLetter = () => {
               <p className='ea-letter-greeting'>{LETTER.greeting}</p>
               <p className='ea-letter-field ea-letter-read'>
                 {shown}
-                {stage === 'typing' && !reduceMotion && <span className='ea-letter-caret' />}
+                {stage === 'typing' && !paused && !reduceMotion && <span className='ea-letter-caret' />}
               </p>
               <p className='ea-letter-meta'>
                 {LETTER.counter} {pad(index + 1)} / {pad(LETTER.messages.length)}
@@ -1239,6 +1258,21 @@ const TomorrowLetter = () => {
           )}
         </AnimatePresence>
       </div>
+      {LETTER.messages.length > 1 && (
+        <div className="note-controls" role="group" aria-label="Field note controls">
+          <button type="button" aria-label="Previous note" title="Previous note" onClick={() => selectNote(-1)}>
+            <ArrowLeftIcon size={17} />
+          </button>
+          <button type="button" aria-label={paused ? 'Resume notes' : 'Pause notes'}
+            title={paused ? 'Resume notes' : 'Pause notes'}
+            onClick={() => paused ? setPaused(false) : selectNote(0)}>
+            {paused ? <Play size={15} /> : <Pause size={15} />}
+          </button>
+          <button type="button" aria-label="Next note" title="Next note" onClick={() => selectNote(1)}>
+            <ArrowRightIcon size={17} />
+          </button>
+        </div>
+      )}
     </m.section>
   )
 }
